@@ -21,6 +21,8 @@ import {
 import { apiEnabled, restoreApiSession, onSessionExpired } from "@/api/session";
 
 import { journeyStorageKey, useJourneyConnection } from "@/api/useJourneyConnection";
+import { activitySendFailure } from "@/features/activity/registrationMessage";
+import { useToast } from "@/ui/Toast";
 
 const STORAGE_KEY = "bora:prototype:v1";
 type MockContextValue = {
@@ -49,7 +51,10 @@ export function MockProvider({ children }: PropsWithChildren) {
       .then(() => setStorageError(false)).catch(error => { setStorageError(true); throw error; });
     void writes.current.catch(() => {});
   }, []);
-  const api = useJourneyConnection(current, commit, writes);
+  const toast = useToast();
+  const api = useJourneyConnection(current, commit, writes, () => {
+    if (AppState.currentState === 'active') toast(activitySendFailure);
+  });
   const apiRef = useRef(api);
   apiRef.current = api;
   const dispatch = useCallback((action: Action) => {

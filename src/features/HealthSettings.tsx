@@ -3,17 +3,19 @@ import { useRouter } from 'expo-router';
 import { Linking, Platform } from 'react-native';
 import { Button, Check, Copy, Flow, Notice } from '@/ui/Flow';
 import { useHealth } from '@/health/HealthProvider';
+import { useHealthImports } from '@/health/HealthImportProvider';
 import { healthConnectionCopy } from './health/connectionCopy';
 
 export default function HealthSettings() {
   const { session, state, adapter, ready, preferenceError } = useHealth();
+  const { hasInstitutionalJourney } = useHealthImports();
   const router = useRouter();
   const [error, setError] = useState('');
   const native = Platform.OS === 'ios' || Platform.OS === 'android';
   async function connect() {
     if (!ready || state.busy) return;
     session.setAutomatic(true);
-    session.setAutomaticImport(true);
+    session.setAutomaticImport(hasInstitutionalJourney);
     await session.connect();
   }
   return <Flow title="Conexão de treinos" demo={false} centered footer={native && !state.connected ? <Button title="Conectar e autorizar" busy={state.busy} disabled={!ready || state.busy} onPress={()=>{void connect();}}/> : undefined}>
@@ -23,7 +25,8 @@ export default function HealthSettings() {
     {!native ? <Copy muted>A conexão está disponível no app instalado em um iPhone ou Android compatível.</Copy> : <>
       {state.connected && <>
         <Check label="Atualização automática" value={state.automatic} disabled={!ready || state.busy} onChange={value=>session.setAutomatic(value)}/>
-        <Check label="Envio automático dos treinos" value={state.automaticImport} disabled={!ready || state.busy} onChange={value=>session.setAutomaticImport(value)}/>
+        <Check label="Envio automático dos treinos" value={hasInstitutionalJourney && state.automaticImport} disabled={!hasInstitutionalJourney || !ready || state.busy} onChange={value=>session.setAutomaticImport(value)}/>
+        {!hasInstitutionalJourney && <Copy muted>Selecione um vínculo institucional ativo para enviar treinos automaticamente.</Copy>}
         <Button secondary title="Ver atividades" onPress={()=>router.navigate('/health')}/>
         <Button secondary title="Desconectar" disabled={state.busy} onPress={()=>session.disconnect()}/>
       </>}

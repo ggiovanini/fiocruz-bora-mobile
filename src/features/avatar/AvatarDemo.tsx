@@ -1,11 +1,12 @@
 import { apiEnabled } from '@/api/session';
 import GoalSettings from '../GoalSettings';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 import { Button, Card, Copy, Flow } from '@/ui/Flow';
 import { colors } from '@/design/tokens';
 import { EnergyAvatar } from './EnergyAvatar';
 import type { Motion } from './AvatarScene';
+import type { BeanEmblemOpacity } from './useBeanPreview';
 import { dailyEnergy } from './energy';
 import { useEnergyPreview } from './EnergyPreview';
 
@@ -13,6 +14,10 @@ function AvatarPreview() {
   const [motion, setMotion] = useState<Motion>('idle');
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
+  const [opacity, setOpacity] = useState<BeanEmblemOpacity>('original');
+  const [relief, setRelief] = useState(false);
+  const [angled, setAngled] = useState(false);
+  const web = Platform.OS === 'web';
   const { energy, setEnergy, goal, setGoal } = useEnergyPreview();
   const daily = dailyEnergy(energy.green, energy.blue, goal);
   function addEnergy(source: 'green' | 'blue') {
@@ -33,8 +38,18 @@ function AvatarPreview() {
   return <Flow title="Seu avatar em movimento">
     <Copy muted>Prova de conceito · sua energia física e intelectual, juntas.</Copy>
     <View style={styles.viewport} accessibilityLabel={`Avatar de energia em 3D. Energia física: ${energy.green} EV. Energia mental: ${energy.blue} EV. Total: ${daily.total} de ${goal} EV hoje.`}>
-      <EnergyAvatar beanPreview motion={motion} playing={playing} respectReducedMotion={false} speed={speed} greenProgress={daily.greenProgress} blueProgress={daily.blueProgress} height={420} />
+      <EnergyAvatar beanPreview emblemPreview={web ? { opacity, relief } : undefined} previewAngle={web ? (angled ? Math.PI / 4 : 0) : undefined} motion={motion} playing={playing} respectReducedMotion={false} speed={speed} greenProgress={daily.greenProgress} blueProgress={daily.blueProgress} height={420} />
     </View>
+    {web && <Card title="Teste do emblema Fiocruz">
+      {([['whole', 'Emblema inteiro a 20%'], ['surround', 'Só o entorno a 0%']] as const).map(([mode, label]) => (
+        <Button key={mode} title={opacity === mode ? `✓ ${label}` : label} secondary={opacity !== mode} onPress={() => {
+          if (motion === 'walk') setMotion('idle');
+          setOpacity(opacity === mode ? 'original' : mode);
+        }} />
+      ))}
+      <Button title={relief ? '✓ Relevo visual' : 'Relevo visual'} secondary={!relief} onPress={() => { if (motion === 'walk') setMotion('idle'); setRelief(!relief); }} />
+      <Button title={angled ? 'Ver de frente' : 'Ver em ângulo'} secondary onPress={() => { if (motion === 'walk') setMotion('idle'); setAngled(!angled); }} />
+    </Card>}
     <Card title={`Energia Vital de hoje · ${daily.total} / ${goal} EV`}>
       <Copy>{Math.round(daily.progress)}% da meta diária · {daily.complete ? 'Meta atingida!' : `Faltam ${daily.remaining} EV`}</Copy>
       <View style={styles.energyRow}><View style={[styles.dot, { backgroundColor: colors.lime }]} /><Copy>Física · {energy.green} EV</Copy></View>
@@ -46,7 +61,7 @@ function AvatarPreview() {
       <Copy muted>O objetivo é manter a constância diária em EV. O arco mostra o progresso, sem cotas obrigatórias por tipo.</Copy>
     </Card>
     <Card title="Experimentar movimentos">
-      {([['idle', 'Respirar'], ['walk', 'Caminhar'], ['wave', 'Acenar'], ['celebrate', 'Comemorar']] as const).map(([value, label]) => <Button key={value} title={`${motion === value ? '✓ ' : ''}${label}`} secondary={motion !== value} onPress={() => { setMotion(value); }} />)}
+      {([['idle', 'Respirar'], ['walk', 'Caminhar'], ['wave', 'Acenar'], ['celebrate', 'Comemorar'], ['tired', 'Cansado']] as const).map(([value, label]) => <Button key={value} title={`${motion === value ? '✓ ' : ''}${label}`} secondary={motion !== value} onPress={() => { setMotion(value); }} />)}
       <Button title={playing ? 'Pausar animação' : 'Reproduzir animação'} secondary onPress={() => setPlaying(!playing)} />
       <Button title={`Velocidade: ${speed}×`} secondary onPress={() => setSpeed(speed === 1 ? 1.5 : speed === 1.5 ? .5 : 1)} />
     </Card>

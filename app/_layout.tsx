@@ -125,9 +125,9 @@ function PreviewBoundary() {
 }
 function RootLayout() {
   return (
-    <MockProvider>
-      <NotificationProvider><ToastProvider><PreviewBoundary /></ToastProvider></NotificationProvider>
-    </MockProvider>
+    <ToastProvider><MockProvider>
+      <NotificationProvider><PreviewBoundary /></NotificationProvider>
+    </MockProvider></ToastProvider>
   );
 }
 export default wrapTelemetryRoot(RootLayout);

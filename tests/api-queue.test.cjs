@@ -9,6 +9,7 @@ const {renderToString}=require('react-dom/server');
 function harness(options={}){
  const storage=new Map();
  const calls=[];
+ let sendFailures=0;
  let release;
  const lock=new Promise(resolve=>release=resolve);
  const current={current:{version:1,session:'active',accepted:true,profileComplete:true,userId:'user',membershipId:'member',activities:[],checkins:[],name:'Pessoa',organization:'Org'}};
@@ -18,7 +19,10 @@ function harness(options={}){
  const request=async(url,init={})=>{
   calls.push({url,init});
   if(init.method==='POST'&&url.endsWith('/activities')){
-   if(calls.filter(call=>call.init.method==='POST').length===1)await lock;
+   if(calls.filter(call=>call.init.method==='POST').length===1){
+    await lock;
+    if(options.failFirstSend)throw new Error('Sem conexão');
+   }
    return {data:serverRow(JSON.parse(init.body))};
   }
   if(url==='/me/energy/initial-goal'){
@@ -52,9 +56,9 @@ function harness(options={}){
  }
  let api;
  const {useJourneyConnection}=load('src/api/useJourneyConnection.ts');
- renderToString(React.createElement(function Probe(){api=useJourneyConnection(current,state=>{current.current=state;},writes);return null;}));
+ renderToString(React.createElement(function Probe(){api=useJourneyConnection(current,state=>{current.current=state;},writes,()=>{sendFailures++;});return null;}));
  const activity=id=>({id,type:'Caminhada',minutes:'1',date:'2026-10-20',status:'pending',createdAt:'2026-10-20T12:00:00Z',membershipId:'member',operationKey:`operation-${id}`,apiPayload:{client_activity_id:id,activity_type:'walking',activity_date:'2026-10-20',timezone:'America/Sao_Paulo',duration_seconds:60}});
- return {api,current,writes,calls,release,activity};
+ return {api,current,writes,calls,release,activity,get sendFailures(){return sendFailures;}};
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 test('durable pending activities drain sequentially even when a summary refresh renders during the first request',async()=>{
@@ -82,6 +86,30 @@ test('logging out stops the remaining queue and ignores a late success from the 
  assert.equal(h.current.current.session,'signedOut');
  assert.equal(h.current.current.activities.length,0);
  assert.equal(h.calls.filter(call=>call.init.method==='POST'&&call.url.endsWith('/activities')).length,1);
+});
+
+test('a failed activity is reported and retries manually with its original idempotency key',async()=>{
+ const h=harness({failFirstSend:true});
+ const activity=h.activity('first');
+ h.current.current.activities=[activity];
+ h.release();
+ await h.api.send(activity);
+ assert.equal(h.sendFailures,1);
+ assert.equal(h.current.current.activities[0].status,'failed');
+
+ await h.api.refresh();
+ const posts=()=>h.calls.filter(call=>call.init.method==='POST'&&call.url.endsWith('/activities'));
+ assert.equal(posts().length,1);
+ assert.equal(h.current.current.activities[0].status,'failed');
+
+ await h.api.send(h.current.current.activities[0]);
+ assert.equal(posts().length,2);
+ assert.deepEqual(posts()[1].init,posts()[0].init);
+ assert.equal(h.current.current.activities[0].status,'confirmed');
+ assert.equal(h.sendFailures,1);
+
+ await h.api.send(activity);
+ assert.equal(posts().length,2);
 });
 
 test('a first authenticated profile without membership enters the personal journey and must complete the organization step',async()=>{

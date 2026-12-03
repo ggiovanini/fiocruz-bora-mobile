@@ -13,6 +13,7 @@ import { useNotifications } from '@/notifications/NotificationProvider';
 import { finishPermissionExplanation, nextPermissionStep, readPermissionChoices, type PermissionChoices, type PermissionStep } from './introStorage';
 
 import { useHealth } from '@/health/HealthProvider';
+import { useHealthImports } from '@/health/HealthImportProvider';
 import { healthConnectionCopy } from '../health/connectionCopy';
 
 const copy = {
@@ -23,6 +24,7 @@ const copy = {
 
 function Explanation({ step, onComplete }: { step: PermissionStep; onComplete: (choices: PermissionChoices) => void }) {
   const health = useHealth();
+  const { hasInstitutionalJourney } = useHealthImports();
   const inbox = useNotifications();
   const [permission, requestCamera] = useCameraPermissions();
   const [busy, setBusy] = useState(false);
@@ -40,7 +42,7 @@ function Explanation({ step, onComplete }: { step: PermissionStep; onComplete: (
         if (step === 'notifications') await inbox.enable(false);
         else if (step === 'health') {
           health.session.setAutomatic(true);
-          health.session.setAutomaticImport(true);
+          health.session.setAutomaticImport(hasInstitutionalJourney);
           if (!health.state.connected) await health.session.connect();
         }
         else if (!permission?.granted && permission?.canAskAgain !== false) await requestCamera();

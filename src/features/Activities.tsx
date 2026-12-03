@@ -1,6 +1,7 @@
 import type { NativeStackNavigationProp } from 'expo-router';
 import { ActivityCelebration } from "./activity/ActivityCelebration";
 import { ActivityStepScreen } from "./activity/ActivityStepScreen";
+import { activitySendFailure } from "./activity/registrationMessage";
 import { apiEnabled } from "@/api/session";
 import { validateApiDraft } from "@/api/activityMapping";
 import { useRef, useState } from "react";
@@ -165,24 +166,24 @@ export function ActivityResult() {
         />
       </Flow>
     );
-  if (celebrate === '1' && a.status !== 'failed') return <ActivityCelebration activity={a} dimension={dimension === 'intellectual' ? 'intellectual' : 'physical'} onClose={finishRegistration}/>;
+  if (celebrate === '1' && a.status === 'confirmed') return <ActivityCelebration activity={a} dimension={dimension === 'intellectual' ? 'intellectual' : 'physical'} onClose={finishRegistration}/>;
   const descriptions = {
     pending:
       "Salvo no aparelho, aguardando processamento.",
     sending: "Enviando atividade…",
     confirmed:
       apiEnabled ? a.validationStatus === 'approved' ? `Atividade registrada. ${a.awardedEv ?? 0} EV adicionados à sua jornada.` : 'Atividade registrada e aguardando validação.' : "Registro salvo neste aparelho.",
-    failed:
-      "Não foi possível enviar. Seu registro está salvo; tente novamente.",
+    failed: activitySendFailure,
   };
   return (
     <Flow title={statusLabels[a.status]}>
+      <Notice>{descriptions[a.status]}</Notice>
+      {a.status === 'failed' && !!a.error && <Copy muted>{a.error}</Copy>}
       <Card title={activityTitle(a)}>
         <Copy>
           {a.minutes} minutos · {a.date}
         </Copy>
       </Card>
-      <Notice>{a.error ?? descriptions[a.status]}</Notice>
       {a.status === "failed" && (
         <Button
           title="Tentar novamente"
@@ -207,7 +208,7 @@ export function ActivityResult() {
                 pathname: "/mission",
                 params: { id: a.missionId },
               })
-            : router.replace("/home")
+            : finishRegistration()
         }
       />
       <Button

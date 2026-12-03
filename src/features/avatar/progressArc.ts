@@ -1,3 +1,6 @@
+export const ENERGY_HALO_VIEW_SIZE = 5.4;
+export const ENERGY_HALO_OUTER_RADIUS = 2.05;
+
 // Both energies start at the base and travel up the left side.
 const start = -Math.PI / 2;
 const sweep = -Math.PI * 2;

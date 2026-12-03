@@ -26,7 +26,8 @@ export default function Health() {
         <Button title="Configurar conexão" onPress={() => router.push('/health-settings')}/>
       </> : <>
         <View style={s.summary}><Copy>{state.snapshot ? `${workouts.length} ${workouts.length === 1 ? 'treino disponível' : 'treinos disponíveis'}` : 'Treinos disponíveis'}</Copy><Copy muted>Últimos 7 dias</Copy></View>
-        {state.automaticImport && <Copy muted>{state.automatic ? 'Envio automático autorizado.' : 'Envio automático pausado: ative a atualização automática.'}</Copy>}
+        {imports.hasInstitutionalJourney && state.automaticImport && <Copy muted>{state.automatic ? 'Envio automático autorizado.' : 'Envio automático pausado: ative a atualização automática.'}</Copy>}
+        {!imports.hasInstitutionalJourney && <Copy muted>Na Jornada pessoal, escolha os treinos que deseja enviar.</Copy>}
         {workouts.some(workout=>['review','failed'].includes(imports.statuses[workout.id]?.status)) && <Copy muted>Há treinos que precisam de revisão. Toque para conferir.</Copy>}
         <Button secondary title="Atualizar treinos" busy={state.busy} disabled={!ready} onPress={() => { void session.sync(); }}/>
         {!!state.message && (!state.snapshot || !workouts.length) && <Notice>{state.message}</Notice>}

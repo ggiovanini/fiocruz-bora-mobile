@@ -8,7 +8,8 @@ import AvatarViewport from './AvatarViewport';
 import { BeanPreviewImage } from './BeanPreviewImage';
 import { EnergyHalo } from './EnergyHalo';
 import type { Group } from 'three';
-import type { Motion } from './AvatarScene';
+import type { BeanFraming, Motion } from './AvatarScene';
+import type { BeanEmblemPreview, BeanRestMotion } from './useBeanPreview';
 const BEAN_RETURN_DELAY_MS = 1800;
 const BEAN_RADIANS_PER_POINT = Math.PI / 140;
 
@@ -17,7 +18,7 @@ class Boundary extends Component<PropsWithChildren<{ beanPreview: boolean }>, { 
   static getDerivedStateFromError() { return { failed: true }; }
   render() { return this.state.failed ? this.props.beanPreview ? <BeanPreviewImage /> : <Copy>O avatar 3D está indisponível neste dispositivo. Seu progresso continua disponível abaixo.</Copy> : this.props.children; }
 }
-export function EnergyAvatar({ greenProgress, blueProgress, motion = 'idle', motionRequest, onPress, playing = true, speed = 1, height = 320, zoom = 1, respectReducedMotion = true, showPlatform = true, beanPreview = false }: { greenProgress: number; blueProgress: number; motion?: Motion; motionRequest?: number; onPress?: () => void; playing?: boolean; speed?: number; height?: number; zoom?: number; respectReducedMotion?: boolean; showPlatform?: boolean; beanPreview?: boolean }) {
+export function EnergyAvatar({ greenProgress, blueProgress, motion = 'idle', restMotion, motionRequest, onPress, playing = true, speed = 1, height = 320, zoom = 1, respectReducedMotion = true, showPlatform = true, beanPreview = false, emblemPreview, previewAngle, beanFraming }: { greenProgress: number; blueProgress: number; motion?: Motion; restMotion?: BeanRestMotion; motionRequest?: number; onPress?: () => void; playing?: boolean; speed?: number; height?: number; zoom?: number; respectReducedMotion?: boolean; showPlatform?: boolean; beanPreview?: boolean; emblemPreview?: BeanEmblemPreview; previewAngle?: number; beanFraming?: BeanFraming }) {
   const { api } = useMock();
   const appearance = apiEnabled ? api.data.energy?.character_energy?.appearance : undefined;
   const [hasOpened, setHasOpened] = useState(false);
@@ -88,7 +89,7 @@ export function EnergyAvatar({ greenProgress, blueProgress, motion = 'idle', mot
   const reduceAnimation = respectReducedMotion && reduced;
   return <View collapsable={false} pointerEvents={rendering ? 'auto' : 'none'} style={{ height, width: '100%' }} accessibilityLabel="Personagem Bóra e progresso da meta diária">
     <EnergyHalo physical={greenProgress} mental={blueProgress} />
-    {hasOpened && <Boundary beanPreview={beanPreview}><Suspense fallback={<Copy>Preparando seu avatar…</Copy>}><AvatarViewport beanPreview={beanPreview} beanTurn={onPress ? { pivot, angle, reduceAnimation } : undefined} appearance={appearance} showPlatform={showPlatform} zoom={zoom} motion={motion} motionRequest={motionRequest} rendering={rendering} playing={playing && !reduceAnimation} speed={speed} greenProgress={greenProgress} blueProgress={blueProgress} /></Suspense></Boundary>}
+    {hasOpened && <Boundary beanPreview={beanPreview}><Suspense fallback={<Copy>Preparando seu avatar…</Copy>}><AvatarViewport beanPreview={beanPreview} emblemPreview={emblemPreview} beanFraming={beanFraming} beanTurn={onPress || previewAngle !== undefined ? { pivot, angle: previewAngle ?? angle, reduceAnimation } : undefined} appearance={appearance} showPlatform={showPlatform} zoom={zoom} motion={motion} restMotion={restMotion} motionRequest={motionRequest} rendering={rendering} playing={playing && !reduceAnimation} speed={speed} greenProgress={greenProgress} blueProgress={blueProgress} /></Suspense></Boundary>}
     {hasOpened && rendering && onPress && <View style={styles.beanTouchTarget} {...turnGesture.panHandlers}>
       <Pressable
         accessibilityRole="button"

@@ -1,15 +1,18 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Group, MathUtils, Mesh } from 'three';
-import { BEAN_PREVIEW_FLOOR, useBeanPreview } from './useBeanPreview';
-export type Motion = 'idle' | 'walk' | 'wave' | 'celebrate';
+import { BEAN_PREVIEW_FLOOR, BEAN_PREVIEW_HEIGHT, useBeanPreview, type BeanEmblemPreview, type BeanMotion, type BeanRestMotion } from './useBeanPreview';
+import { ENERGY_HALO_OUTER_RADIUS, ENERGY_HALO_VIEW_SIZE } from './progressArc';
+export type Motion = BeanMotion | 'walk';
 type BeanTurn = {
   pivot: RefObject<Group | null>;
   angle: number | null;
   reduceAnimation: boolean;
 };
 
-export type SceneProps = { motion: Motion; motionRequest?: number; beanTurn?: BeanTurn; playing: boolean; speed: number; greenProgress: number; blueProgress: number; showPlatform?: boolean; beanPreview?: boolean; appearance?: { base_hex: string; accent_hex: string } };
+export type BeanFraming = { scale: number; lowerByHalo: number };
+
+export type SceneProps = { motion: Motion; restMotion?: BeanRestMotion; motionRequest?: number; beanTurn?: BeanTurn; beanFraming?: BeanFraming; playing: boolean; speed: number; greenProgress: number; blueProgress: number; showPlatform?: boolean; beanPreview?: boolean; emblemPreview?: BeanEmblemPreview; appearance?: { base_hex: string; accent_hex: string } };
 export type ViewportProps = SceneProps & { rendering?: boolean; zoom?: number };
 
 function Limb({ x, leg = false, side, motion, time, baseColor, accentColor }: { baseColor: string; accentColor: string; x: number; leg?: boolean; side: number; motion: Motion; time: React.MutableRefObject<number> }) {
@@ -26,8 +29,8 @@ function Limb({ x, leg = false, side, motion, time, baseColor, accentColor }: { 
   </group>;
 }
 
-export function AvatarScene({ motion, motionRequest = 0, beanTurn, playing, speed, greenProgress, blueProgress, showPlatform = true, beanPreview = false, appearance }: SceneProps) {
-  const beanModel = useBeanPreview(beanPreview, motion === 'walk' ? 'idle' : motion, playing && motion !== 'walk', speed, motionRequest, appearance?.base_hex, appearance?.accent_hex);
+export function AvatarScene({ motion, restMotion = 'idle', motionRequest = 0, beanTurn, beanFraming, playing, speed, greenProgress, blueProgress, showPlatform = true, beanPreview = false, emblemPreview, appearance }: SceneProps) {
+  const beanModel = useBeanPreview(beanPreview, motion === 'walk' ? 'idle' : motion, restMotion, playing && motion !== 'walk', speed, motionRequest, appearance?.base_hex, appearance?.accent_hex, emblemPreview);
   const showBean = beanPreview && motion !== 'walk';
   const bean = showBean ? beanModel : null;
   const floor = bean ? BEAN_PREVIEW_FLOOR : -1.65;
@@ -37,6 +40,13 @@ export function AvatarScene({ motion, motionRequest = 0, beanTurn, playing, spee
   const time = useRef(0);
   const base = useRef<Mesh>(null);
   const invalidate = useThree(state => state.invalidate);
+  const haloDiameter = useThree(({ camera, size, viewport }) => size.height
+    ? viewport.height / camera.zoom * Math.min(size.width, size.height) / size.height
+      * (2 * ENERGY_HALO_OUTER_RADIUS / ENERGY_HALO_VIEW_SIZE)
+    : 0);
+  const beanScale = beanFraming?.scale ?? 1;
+  const beanCenter = BEAN_PREVIEW_FLOOR + BEAN_PREVIEW_HEIGHT / 2;
+  const beanY = beanCenter * (1 - beanScale) - haloDiameter * (beanFraming?.lowerByHalo ?? 0);
   const angle = beanTurn?.angle;
   const reduceAnimation = beanTurn?.reduceAnimation;
   useEffect(() => { invalidate(); }, [angle, reduceAnimation, invalidate]);
@@ -63,7 +73,7 @@ export function AvatarScene({ motion, motionRequest = 0, beanTurn, playing, spee
     <ambientLight intensity={1.8} /><directionalLight position={[3, 5, 5]} intensity={2.5} color="#c9faff" />
     <pointLight position={[-3, 1, 2]} intensity={12} color="#0a9ff5" />
     <group ref={beanTurn?.pivot}>
-      {bean && <primitive object={bean} />}
+      {bean && <group position-y={beanY} scale={beanScale}><primitive object={bean} /></group>}
       {!showBean && <group ref={body}>
         <mesh position={[0, .25, 0]} scale={[.42, .78, .25]}><sphereGeometry args={[1, 24, 24]} /><meshStandardMaterial color={baseColor} roughness={.45} /></mesh>
         <mesh position={[0, -.27, .02]} rotation={[0, 0, -.2]} scale={[.44, .45, .27]}><sphereGeometry args={[1, 20, 16]} /><meshStandardMaterial color={baseColor} /></mesh>

@@ -7,7 +7,12 @@ import { emptyJourney, type JourneySnapshot, type ServerActivity } from './contr
 import { fromServer, mergeActivities, prepareActivity, uuid } from './activityMapping';
 
 export const journeyStorageKey = (user: string, membership?: string) => `bora:api:v1:${user}:${membership ?? 'none'}`;
-export function useJourneyConnection(current: MutableRefObject<MockState>, commit: (state: MockState) => void, writes: MutableRefObject<Promise<void>>) {
+export function useJourneyConnection(
+  current: MutableRefObject<MockState>,
+  commit: (state: MockState) => void,
+  writes: MutableRefObject<Promise<void>>,
+  onActivitySendFailure: () => void,
+) {
   const [data, setData] = useState<JourneySnapshot>(emptyJourney);
   const dataRef = useRef(data);
   const generation = useRef(0);
@@ -174,6 +179,7 @@ export function useJourneyConnection(current: MutableRefObject<MockState>, commi
   const send = async (activity: Activity): Promise<void> => {
     const s = current.current;
     if (closing.current || sending.current || s.offline || !s.accepted || s.session !== 'active' || !activity.apiPayload || !activity.operationKey || activity.membershipId !== s.membershipId) return;
+    if (!s.activities.some(row => row.id === activity.id && (row.status === 'pending' || row.status === 'failed'))) return;
     const token = generation.current;
     sending.current = true;
     const patch = (changes: Partial<Activity>) => {
@@ -191,7 +197,9 @@ export function useJourneyConnection(current: MutableRefObject<MockState>, commi
       // A successful post remains successful even when refreshing the summary fails.
       await refreshEnergy().catch(() => {});
     } catch (failure) {
+      if (!valid(token) || current.current.activities.some(row => row.id === activity.id && row.status === 'confirmed')) return;
       patch({ status: 'failed', error: failure instanceof Error ? failure.message : 'Não foi possível enviar. Tente novamente.' });
+      onActivitySendFailure();
       if (failure instanceof ApiError && failure.status === 403) {
         await refresh().catch(() => {});
       }

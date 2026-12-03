@@ -4,6 +4,7 @@ import { Icon } from '@/design/Icon';
 import { colors } from '@/design/tokens';
 import { Button, Card, Copy, Notice } from '@/ui/Flow';
 import { Sheet } from '@/ui/Sheet';
+import { activitySendFailure } from '../activity/registrationMessage';
 
 const minutesFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 export const activityMinutes = (value: string | number) => minutesFormat.format(Number(value));
@@ -38,7 +39,8 @@ export function HistoryDetail({activity,live,offline,busy,canRetry,error,onClose
       {earned(activity,live) && <Card title="Energia concedida"><Text style={s.points}>{activity.awardedEv} EV</Text></Card>}
       {activity.status==='confirmed' && live && activity.validationStatus==='approved' && activity.awardedEv==null && <Notice>A pontuação ainda não foi configurada para este registro.</Notice>}
       {!!error && <Notice>{error}</Notice>}
-      {!!activity.error && <Notice>{activity.error}</Notice>}
+      {activity.status==='failed' && <Notice>{activitySendFailure}</Notice>}
+      {!!activity.error && <Copy muted>{activity.error}</Copy>}
       {activity.status==='pending' && <Copy muted>Registro salvo no aparelho, aguardando envio.</Copy>}
       {activity.status==='sending' && <Copy muted>Seu registro está sendo enviado.</Copy>}
       {!live && <Copy muted>Registro de demonstração.</Copy>}
